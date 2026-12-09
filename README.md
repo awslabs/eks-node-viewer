@@ -46,7 +46,7 @@ Usage of ./eks-node-viewer:
   -node-selector string
     	Node label selector used to filter nodes, if empty all nodes are selected
   -node-sort string
-    	Sort order for the nodes, either 'creation' or a label name. The sort order can be controlled by appending =asc or =dsc to the value. (default "creation")
+    	Sort order for the nodes, either 'creation' or a label name. The sort order defaults to ascending and can be controlled by appending =asc or =dsc to the value. (default "creation=dsc")
   -resources string
     	List of comma separated resources to monitor (default "cpu")
   -style string
@@ -69,7 +69,7 @@ eks-node-viewer --extra-labels topology.kubernetes.io/zone
 # Sort by CPU usage in descending order
 eks-node-viewer --node-sort=eks-node-viewer/node-cpu-usage=dsc
 # Specify a particular AWS profile and region
-AWS_PROFILE=myprofile AWS_REGION=us-west-2
+AWS_PROFILE=myprofile AWS_REGION=us-west-2 eks-node-viewer
 ```
 
 ### Computed Labels
