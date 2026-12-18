@@ -74,11 +74,14 @@ func (p *pricingProvider) NodePrice(n *model.Node) (float64, bool) {
 		if price, ok := p.SpotPrice(n.InstanceType(), n.Zone()); ok {
 			return autoManagementPrice + price, true
 		}
-	} else if n.IsFargate() && len(n.Pods()) == 1 {
-		cpu, mem, ok := n.Pods()[0].FargateCapacityProvisioned()
-		if ok {
-			if price, ok := p.FargatePrice(cpu, mem); ok {
-				return price, true
+	} else if n.IsFargate() {
+		// read the pods once, they can change between two calls
+		if pods := n.Pods(); len(pods) == 1 {
+			cpu, mem, ok := pods[0].FargateCapacityProvisioned()
+			if ok {
+				if price, ok := p.FargatePrice(cpu, mem); ok {
+					return price, true
+				}
 			}
 		}
 	}

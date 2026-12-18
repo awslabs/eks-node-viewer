@@ -110,7 +110,7 @@ func (n *Node) Name() string {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
 	if n.node.Name == "" {
-		return n.InstanceID()
+		return n.instanceIDLocked()
 	}
 	return n.node.Name
 }
@@ -122,7 +122,14 @@ func (n *Node) ProviderID() string {
 }
 
 func (n *Node) InstanceID() string {
-	providerID := n.ProviderID()
+	n.mu.RLock()
+	defer n.mu.RUnlock()
+	return n.instanceIDLocked()
+}
+
+// instanceIDLocked parses the instance ID from the provider ID. The caller must hold the lock.
+func (n *Node) instanceIDLocked() string {
+	providerID := n.node.Spec.ProviderID
 	matches := instanceIDRegex.FindStringSubmatch(providerID)
 	if matches == nil {
 		return providerID
@@ -243,8 +250,8 @@ func (n *Node) InstanceType() ec2types.InstanceType {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
 	if n.IsFargate() {
-		if len(n.Pods()) == 1 {
-			cpu, mem, ok := n.Pods()[0].FargateCapacityProvisioned()
+		if pods := n.podsLocked(); len(pods) == 1 {
+			cpu, mem, ok := pods[0].FargateCapacityProvisioned()
 			if ok {
 				return ec2types.InstanceType(fmt.Sprintf("%gvCPU-%gGB", cpu, mem))
 			}
@@ -290,6 +297,13 @@ func (n *Node) Deleting() bool {
 }
 
 func (n *Node) Pods() []*Pod {
+	n.mu.RLock()
+	defer n.mu.RUnlock()
+	return n.podsLocked()
+}
+
+// podsLocked returns the pods bound to the node. The caller must hold the lock.
+func (n *Node) podsLocked() []*Pod {
 	var pods []*Pod
 	for _, p := range n.pods {
 		pods = append(pods, p)

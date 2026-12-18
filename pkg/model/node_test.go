@@ -14,6 +14,8 @@ limitations under the License.
 package model_test
 
 import (
+	"fmt"
+	"sync"
 	"testing"
 	"time"
 
@@ -187,4 +189,45 @@ func TestNodeNotReadyNoCondition(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestNodePodsConcurrentWithBindAndDelete(t *testing.T) {
+node := model.NewNode(testNode("mynode"))
+
+done := make(chan struct{})
+var wg sync.WaitGroup
+wg.Add(1)
+go func() {
+defer wg.Done()
+for {
+select {
+case <-done:
+return
+default:
+_ = node.Pods()
+}
+}
+}()
+
+// bind and delete pods while another goroutine lists them. Without locking in
+// Pods() the runtime aborts with a concurrent map iteration and map write.
+for i := 0; i < 20000; i++ {
+name := fmt.Sprintf("pod-%d", i%50)
+node.BindPod(model.NewPod(testPod("default", name)))
+node.DeletePod("default", name)
+}
+close(done)
+wg.Wait()
+}
+
+func TestNodeNameFallsBackToInstanceID(t *testing.T) {
+n := testNode("")
+n.Spec.ProviderID = "aws:///us-west-2a/i-0123456789abcdef0"
+node := model.NewNode(n)
+if exp, got := "i-0123456789abcdef0", node.Name(); exp != got {
+t.Errorf("expected Name == %s, got %s", exp, got)
+}
+if exp, got := "i-0123456789abcdef0", node.InstanceID(); exp != got {
+t.Errorf("expected InstanceID == %s, got %s", exp, got)
+}
 }
