@@ -211,6 +211,30 @@ func TestClusterDeleteNodeDeletesPods(t *testing.T) {
 
 }
 
+func TestClusterDeleteUnnamedNodeKeepsPendingPods(t *testing.T) {
+	cluster := model.NewCluster()
+
+	// a node built from a NodeClaim that has not registered yet has a provider ID but no name
+	node := model.NewNode(&v1.Node{Spec: v1.NodeSpec{ProviderID: "claim-id"}})
+	node.Show()
+	cluster.AddNode(node)
+
+	// an unscheduled pod is not bound to any node
+	cluster.AddPod(model.NewPod(testPod("default", "pending")))
+	if got := cluster.Stats().TotalPods; got != 1 {
+		t.Fatalf("expected 1 pod, got %d", got)
+	}
+
+	cluster.DeleteNode("claim-id")
+
+	if got := cluster.Stats().TotalPods; got != 1 {
+		t.Errorf("expected the pending pod to survive deleting an unnamed node, got %d pods", got)
+	}
+	if _, ok := cluster.GetPod("default", "pending"); !ok {
+		t.Errorf("expected the pending pod to still be tracked")
+	}
+}
+
 func TestClusterUpdatePodRequests(t *testing.T) {
 	cluster := model.NewCluster()
 

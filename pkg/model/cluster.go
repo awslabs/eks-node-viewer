@@ -54,9 +54,13 @@ func (c *Cluster) DeleteNode(providerID string) {
 		return
 	}
 	var podsToDelete []objectKey
-	for k, p := range c.pods {
-		if p.NodeName() == n.node.Name {
-			podsToDelete = append(podsToDelete, k)
+	// A node built from a NodeClaim has no name until it registers. Matching on an
+	// empty name would also match every unscheduled pod and drop it from the cluster.
+	if n.node.Name != "" {
+		for k, p := range c.pods {
+			if p.NodeName() == n.node.Name {
+				podsToDelete = append(podsToDelete, k)
+			}
 		}
 	}
 	for _, k := range podsToDelete {
