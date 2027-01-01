@@ -16,6 +16,7 @@ package model
 
 import (
 	"log"
+	"math"
 	"regexp"
 	"strconv"
 	"sync"
@@ -105,6 +106,7 @@ func (p *Pod) FargateCapacityProvisioned() (float64, float64, bool) {
 	match := fargateCapacityRe.FindStringSubmatch(provisioned)
 	if len(match) != 3 {
 		log.Printf("unable to parse %q for fargate provisioner capacity", provisioned)
+		return 0, 0, false
 	}
 	cpu, err := strconv.ParseFloat(match[1], 64)
 	if err != nil {
@@ -114,6 +116,9 @@ func (p *Pod) FargateCapacityProvisioned() (float64, float64, bool) {
 	mem, err := strconv.ParseFloat(match[2], 64)
 	if err != nil {
 		log.Printf("unable to parse memory from fargate capacity, %q, %s", provisioned, err)
+		return 0, 0, false
+	}
+	if math.IsNaN(cpu) || math.IsInf(cpu, 0) || cpu <= 0 || math.IsNaN(mem) || math.IsInf(mem, 0) || mem <= 0 {
 		return 0, 0, false
 	}
 	return cpu, mem, true
