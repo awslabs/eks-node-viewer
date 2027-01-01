@@ -165,6 +165,14 @@ func TestPodUpdate(t *testing.T) {
 }
 
 func TestFargateCapacity(t *testing.T) {
+	for _, provisioned := range []string{"", "malformed", "NaNvCPU 1GB", "InfvCPU 1GB", "-1vCPU 1GB", "1vCPU NaNGB", "1vCPU InfGB", "1vCPU -1GB", "0vCPU 1GB", "1vCPU 0GB"} {
+		pod := testPod("default", "test")
+		pod.Annotations = map[string]string{"CapacityProvisioned": provisioned}
+		cpu, mem, ok := model.NewPod(pod).FargateCapacityProvisioned()
+		if ok || cpu != 0 || mem != 0 {
+			t.Errorf("expected invalid capacity %q to be rejected, got cpu=%v mem=%v ok=%v", provisioned, cpu, mem, ok)
+		}
+	}
 	tp := testPod("default", "mypod")
 	tp.Annotations = map[string]string{
 		"CapacityProvisioned": "0.25vCPU 0.5GB",
